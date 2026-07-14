@@ -329,7 +329,8 @@ function renderLobby() {
       <button class="join-btn" onclick="joinGame(${i})">Join</button>
     </div>`).join('');
 }
-
+let currentBonus = 300; // Tracks the active bonus (starts at 300)
+  
 /* ── Join game → card picker ──────────────────────── */
 function joinGame(i) {
   selectedGame = GAMES[i];
@@ -427,45 +428,73 @@ function markCell(key, c, r) {
 
 /* ── Game loop ────────────────────────────────────── */
 const CALL_CLASSES = {B:'ccB',I:'ccI',N:'ccN',G:'ccG',O:'ccO'};
-function startGameLoop() {
-  countdown = 30;
-  clearInterval(gameInterval);
-  document.getElementById('g-cd').textContent = countdown;
-  document.getElementById('g-circle').textContent = '--';
-  document.getElementById('g-circle').className = 'call-circle';
-  document.getElementById('g-circle').style.background = '#333';
-  document.getElementById('g-hist').textContent = 'Waiting…';
-  renderBingoCard();
-
-  const players = 20 + Math.floor(Math.random() * 30);
-  document.getElementById('gs-players').textContent = players;
-  document.getElementById('g-players-count').textContent = `${players} players`;
-  document.getElementById('gs-derash').textContent = Math.floor(Math.random()*200)+200;
-
-  gameInterval = setInterval(() => {
-    countdown--;
-    document.getElementById('g-cd').textContent = countdown;
-    if (countdown <= 0) {
-      callNumber();
-      countdown = 8;
+function startGame(){
+  clearInterval(gint);
+  document.getElementById('gcd').textContent = "LIVE"; 
+  document.getElementById('gcir').textContent = '--';
+  document.getElementById('gcir').className = 'circle';
+  document.getElementById('gcir').style.background = '#333';
+  document.getElementById('ghist').textContent = 'Waiting…';
+  
+  // Reset bonus pool to 300 at the start of every new game
+  currentBonus = 300; 
+  
+  const pl = activeLobbyPlayers;
+  document.getElementById('gp').textContent=pl;
+  document.getElementById('gpc').textContent=pl+' players';
+  document.getElementById('gd').textContent=Math.floor(Math.random()*200)+200;
+  document.getElementById('gb').textContent=selGame.bet;
+  
+  renderMasterBoard();
+  renderGameCard(1);
+  renderGameCard(2);
+  
+  callNum();
+  
+  // Interval set to 4000ms (4 seconds)
+  gint = setInterval(() => {
+    callNum();
+    if(Math.random() < 0.02 && called.length > 5) {
+       simulateOpponentWin();
     }
-  }, 1000);
+  }, 3000); 
 }
-function callNumber() {
-  const all = Array.from({length:75},(_,i)=>i+1);
-  const left = all.filter(n => !calledNums.includes(n));
-  if (!left.length) { clearInterval(gameInterval); return; }
-  const n = left[Math.floor(Math.random()*left.length)];
-  calledNums.push(n);
-  const ci = n<=15?0:n<=30?1:n<=45?2:n<=60?3:4;
-  const L  = LETTERS[ci];
-  const el = document.getElementById('g-circle');
-  el.textContent = n;
-  el.className = `call-circle ${CALL_CLASSES[L]}`;
-  el.style.background = '';
-  document.getElementById('g-hist').textContent = calledNums.slice(-5).reverse().join(' · ');
-  document.getElementById('gs-call').textContent = calledNums.length;
-  renderBingoCard();
+  function callNum(){
+  const all=Array.from({length:75},(_,i)=>i+1),left=all.filter(n=>!called.includes(n));
+  if(!left.length){clearInterval(gint);return;}
+  const n=left[Math.floor(Math.random()*left.length)];
+  called.push(n);
+  
+  const callCount = called.length;
+  
+  // BONUS LOGIC: Holds at 300 for Calls 1-4, starts dropping by 50 on Call 5
+  if (callCount <= 4) {
+    currentBonus = 300;
+  } else {
+    currentBonus = Math.max(0, 300 - ((callCount - 4) * 50));
+  }
+  
+  // Update the bonus display in the game stats bar dynamically!
+  const bonusDisplays = document.querySelectorAll('.gsv');
+  if (bonusDisplays && bonusDisplays[5]) {
+    bonusDisplays[5].textContent = currentBonus; 
+  }
+  
+  const ci=n<=15?0:n<=30?1:n<=45?2:n<=60?3:4,L=LETS[ci];
+  const el=document.getElementById('gcir');
+  el.textContent=n; el.className=`circle ${CCLS[L]}`; el.style.background='';
+  document.getElementById('ghist').textContent=called.slice(-5).reverse().join(' · ');
+  document.getElementById('gcl').textContent=callCount;
+  
+  renderMasterBoard();
+  
+  if (isAutoMode) {
+    autoMarkCard(1, n);
+    autoMarkCard(2, n);
+  } else {
+    renderGameCard(1);
+    renderGameCard(2);
+  }
 }
 
 /* ── Bingo claim ──────────────────────────────────── */
